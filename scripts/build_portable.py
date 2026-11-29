@@ -1,5 +1,7 @@
 """Build an application-local runtime. Run with the development CPython 3.12 x64."""
 import argparse
+import base64
+import csv
 import hashlib
 import json
 import shutil
@@ -17,6 +19,35 @@ PYTHON_SHA256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c
 def digest(path):
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def defer_qwen_japanese_tokenizer(packages):
+    # qwen-asr 0.0.6 imports nagisa even for recognition without forced alignment.
+    # DyNet in the pinned nagisa cannot open its model from non-ASCII Windows paths.
+    relative = "qwen_asr/inference/qwen3_forced_aligner.py"
+    aligner = packages / relative
+    original = aligner.read_bytes()
+    eager_import = b"\nimport nagisa\n"
+    tokenizer_call = b"        words = nagisa.tagging(text).words\n"
+    if original.count(eager_import) != 1 or original.count(tokenizer_call) != 1:
+        raise RuntimeError("Recheck the Japanese tokenizer patch for the bundled qwen-asr version")
+    patched = original.replace(eager_import, b"\n").replace(
+        tokenizer_call,
+        b"        # VoiceType: load the optional tokenizer only for Japanese forced alignment.\n"
+        b"        import nagisa\n\n" + tokenizer_call,
+    )
+
+    record = packages / "qwen_asr-0.0.6.dist-info" / "RECORD"
+    with record.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    entries = [row for row in rows if row[0] == relative]
+    if len(entries) != 1:
+        raise RuntimeError("Missing or duplicate qwen-asr aligner entry in RECORD")
+    checksum = base64.urlsafe_b64encode(hashlib.sha256(patched).digest()).decode().rstrip("=")
+    entries[0][1:] = [f"sha256={checksum}", str(len(patched))]
+    aligner.write_bytes(patched)
+    with record.open("w", encoding="utf-8", newline="") as stream:
+        csv.writer(stream).writerows(rows)
 
 
 def runtime(folder, cuda=False, installed=False):
@@ -39,7 +70,6 @@ def runtime(folder, cuda=False, installed=False):
         command.extend(["--extra-index-url", "https://download.pytorch.org/whl/cu128"])
     if installed:
         # Offline build from the exact tested environment; validate each installed RECORD hash.
-        import base64
         import importlib.metadata as metadata
         packages.mkdir(parents=True, exist_ok=True)
         for line in lock.read_text(encoding="utf-8").splitlines():
@@ -65,12 +95,19 @@ def runtime(folder, cuda=False, installed=False):
                 shutil.copy2(source, target)
     else:
         subprocess.run(command, check=True)
+    if cuda:
+        defer_qwen_japanese_tokenizer(packages)
     # Disable site entirely: importing it would execute user-site .pth files on this Python build.
     paths = ["python312.zip", ".", "Lib/site-packages", "Lib/site-packages/win32", "Lib/site-packages/win32/lib", "Lib/site-packages/Pythonwin", "Lib/site-packages/pywin32_system32", ".."]
     (folder / "python312._pth").write_text("\n".join(paths) + "\n", encoding="utf-8")
     for dll in (packages / "pywin32_system32").glob("*.dll"):
         shutil.copy2(dll, folder / dll.name)
-    subprocess.run([str(folder / "python.exe"), "-c", "import fastapi,sherpa_onnx,pyaudio,keyboard,pyclip,psutil,websockets; import importlib.util; print('runtime imports OK'); " + ("import torch,qwen_asr;print(torch.__version__)" if cuda else "assert importlib.util.find_spec('torch') is None")], check=True)
+    smoke = "import fastapi,sherpa_onnx,pyaudio,keyboard,pyclip,psutil,websockets; import importlib.util,sys; "
+    if cuda:
+        smoke += "import torch,qwen_asr; assert 'nagisa' not in sys.modules; print(torch.__version__)"
+    else:
+        smoke += "assert importlib.util.find_spec('torch') is None"
+    subprocess.run([str(folder / "python.exe"), "-c", smoke], check=True)
 
 
 def archive_tree(folder, destination):
