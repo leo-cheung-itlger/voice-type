@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-11-30 · v1.0.0 Windows x64 预发行
+
+- 重新打包修复后的 CUDA 组件。最终附件在中文空格路径通过双分卷安装、CPU／CUDA 文件转录和导出验收。已发布 [GitHub 预发行](https://github.com/leo-cheung-itlger/voice-type/releases/tag/v1.0.0)，公开回下载核验及清理结果见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
+
 ## 2026-11-29 · 便携包验收
 
 - 复核现有 1.0.0 便携包。CPU 文件转录通过，旧 CUDA 组件在中文路径下加载失败。打包流程已修复，独立解包副本通过严格 CUDA 转录。验收结果见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。

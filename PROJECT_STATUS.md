@@ -10,7 +10,11 @@
 
 CUDA 发布验收阻塞。安装器解包完成后，Qwen 导入时 nagisa 的 DyNet 依赖读取 nagisa_v001.model 失败。该文件与 ZIP 内副本字节一致。仅将同一 nagisa 包放到纯英文路径作对照后，同一运行时可导入 Qwen 且 PyTorch 检测到 CUDA。现有分卷包含这段旧行为。
 
-打包脚本已将 qwen-asr 0.0.6 中的 nagisa 导入推迟到日语强制对齐入口，并检查普通 Qwen 导入不提前加载它。VoiceType 的转录流程使用 Qwen 识别和音频分段导出。将打包修复应用到现有 CUDA 包的独立解包副本后，Qwen3-ASR 0.6B 在含中文和空格的运行时、模型和音频路径下通过严格 CUDA 实测，普通话测试音频返回预期文本。20 项 Python 回归通过。重新打包后仍需验收最终发行附件。当前暂无 GitHub 预发行，本地两卷保留。
+打包脚本已将 qwen-asr 0.0.6 中的 nagisa 导入推迟到日语强制对齐入口，并检查普通 Qwen 导入不提前加载它。VoiceType 的转录流程使用 Qwen 识别和音频分段导出。将打包修复应用到现有 CUDA 包的独立解包副本后，Qwen3-ASR 0.6B 在含中文和空格的运行时、模型和音频路径下通过严格 CUDA 实测，普通话测试音频返回预期文本。20 项 Python 回归通过。
+
+2026-11-30 已发布 [v1.0.0 Windows x64 预发行](https://github.com/leo-cheung-itlger/voice-type/releases/tag/v1.0.0)，标签指向 082b777。CPU 包来自本次通过的 GitHub Actions，CUDA 组件由校验一致的锁定运行时按同一提交的打包修复重新生成。最终附件在含中文和空格的独立目录通过 SenseVoice CPU 普通话、英语转录，CUDA 双分卷安装，Qwen 0.6B 严格 GPU 普通话转录，以及 TXT、JSON、SRT 导出。干净 Windows 10/11、低配实机、驱动故障和本轮桌面快捷键交互仍未验收。
+
+从公开链接匿名回下载两卷，分别校验 SHA-256，并确认合并哈希为 d79eaaf099feb3914fa0d2510997d02b99652b6d239fad4a645b9cb848edeb47。校验通过后删除旧 CUDA 两卷，C 盘可用空间实测增加 3,021,656,064 字节（2.81 GiB）。
 
 ## 本地构建存储（2026-11-03）
 
